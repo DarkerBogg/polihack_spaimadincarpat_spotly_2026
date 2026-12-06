@@ -1,0 +1,4 @@
+bin/
+config.jsonc
+*.exe
+data/

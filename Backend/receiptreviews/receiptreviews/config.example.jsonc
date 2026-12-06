@@ -1,0 +1,132 @@
+// Example configuration. Copy to config.jsonc and adjust.
+// Lines starting with // are comments. Anything left out uses the default
+// shown in internal/config/defaults.go.
+//
+// Secrets: leave them empty here and set environment variables instead:
+//   RR_DB_DSN, RR_DB_REPLICA_DSN, RR_JWT_SECRET, RR_JWT_PREVIOUS_SECRET,
+//   RR_S3_ACCESS_KEY, RR_S3_SECRET_KEY, RR_MAPS_API_KEY
+{
+  "server": {
+    "addr": ":8080",
+    // List your load balancer's network so X-Forwarded-For is trusted.
+    "trusted_proxies": ["10.0.0.0/8"],
+    "max_upload_bytes": 10485760,
+    // Browser origins allowed to call the API. The Spotly app on Android/iOS
+    // does not need this; the Expo web build (npx expo start --web) does.
+    // Use your real web origin in production, or [] to switch CORS off.
+    "cors_allowed_origins": ["http://localhost:8081"]
+  },
+
+  "database": {
+    // go-sql-driver DSN. UTC/parseTime etc. are added automatically.
+    "dsn": "",
+    // Optional read replica for public reads (search, location pages).
+    "replica_dsn": "",
+    "max_open_conns": 50,
+    "max_idle_conns": 25
+  },
+
+  "auth": {
+    // 32+ random bytes, e.g. `openssl rand -base64 48`. Use RR_JWT_SECRET.
+    "jwt_secret": "",
+    "access_ttl": "15m",
+    "refresh_ttl": "720h"
+  },
+
+  "storage": {
+    // "s3" for any S3-compatible service, "filesystem" for local development.
+    "driver": "s3",
+    "endpoint": "https://s3.eu-central-1.amazonaws.com",
+    "region": "eu-central-1",
+    "bucket": "receipt-photos",
+    // true for MinIO, Cloudflare R2 and most non-AWS services.
+    "use_path_style": false
+  },
+
+  "ocr": {
+    // On Windows e.g. "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
+    "tesseract_path": "tesseract",
+    // Every language listed needs its .traineddata installed.
+    // ron = Romanian (diacritics), eng = English.
+    "languages": "ron+eng",
+    // Lowest accepted mean word confidence (0-100). Tune with ocr_attempts.
+    "min_confidence": 70,
+    "timeout": "20s",
+    // Parallel tesseract processes per server; 0 = number of CPUs.
+    "max_concurrent": 0,
+    "queue_timeout": "10s"
+  },
+
+  "receipt": {
+    // Share of the business name's words that must appear on the receipt.
+    "name_match_threshold": 0.8,
+    // Receipts dated yesterday count as "today" until 04:00 local time.
+    "review_grace_hours": 4,
+    // Business ownership proofs may be up to 7 days old.
+    "claim_max_age_days": 7,
+    // Extra labels for your markets (added to the built-in lists).
+    "receipt_number_labels": ["nr. document"],
+    "total_labels": [],
+    "total_exclude_words": []
+  },
+
+  "maps": {
+    // Geoapify API key (free at https://www.geoapify.com, no card needed).
+    // Use RR_MAPS_API_KEY.
+    "api_key": "",
+    "timeout": "5s"
+  },
+
+  "ranking": {
+    // Bayesian average: a new place starts as if it had prior_weight
+    // reviews of prior_mean stars.
+    "prior_mean": 3.5,
+    "prior_weight": 5,
+    "default_radius_meters": 2000,
+    "max_radius_meters": 50000,
+    "result_limit": 10,
+    "cache_ttl": "30s"
+  },
+
+  "rate_limits": {
+    "per_ip_per_minute": 300,
+    "per_account_per_minute": 60,
+    "login_per_minute": 10,
+    "uploads_per_hour": 20,
+    "redeem_per_minute": 30
+  },
+
+  "coupons": {
+    "enabled": true,
+    // Count reviews of different places only (10 receipts from one cafe = 1).
+    "distinct_businesses": true,
+    "rules": [
+      // 10% off at any partner every 5 reviews, valid 30 days.
+      {
+        "id": "every-5",
+        "description": "10% off your next visit",
+        "discount_percent": 10,
+        "valid_days": 30,
+        "every": 5
+      },
+      // One-off milestones: a welcome reward and a big one for regulars.
+      {
+        "id": "milestones",
+        "description": "Thanks for reviewing! 15% off",
+        "discount_percent": 15,
+        "valid_days": 60,
+        "at": [3, 25]
+      }
+      // Limit a rule to specific partner locations with
+      // "business_ids": [12, 48]
+    ]
+  },
+
+  "jobs": {
+    "enabled": true,
+    "refresh_cleanup_interval": "1h",
+    "rating_reconcile_interval": "24h",
+    // Delete OCR attempts older than N days; 0 keeps them forever.
+    "ocr_attempt_retention_days": 0
+  }
+}
